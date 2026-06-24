@@ -1,0 +1,345 @@
+/* styles.css */
+
+/* Global Styles */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  margin: 0;
+  background: #f3f5f9;
+  color: #1f2937;
+}
+
+/* Login Page Styles */
+body.login-template {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background:
+    linear-gradient(135deg, #f8fafc 0%, #eef2ff 45%, #f8fafc 100%),
+    radial-gradient(circle at top, rgba(15, 23, 42, 0.06), transparent 18%);
+  position: relative;
+  overflow: hidden;
+}
+
+body.login-template::before,
+body.login-template::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.03);
+  z-index: 0;
+}
+
+body.login-template::before {
+  width: 360px;
+  height: 360px;
+  top: 8%;
+  left: 10%;
+}
+
+body.login-template::after {
+  width: 240px;
+  height: 240px;
+  bottom: 6%;
+  right: 8%;
+}
+
+div#login,
+div#signup {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfbff 100%);
+  width: min(470px, 92vw);
+  font-size: 16px;
+  border-radius: 22px;
+  box-shadow:
+    0 20px 55px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  text-align: center;
+  padding: 42px 36px;
+  margin: 12px;
+  border: 1px solid #eef2f7;
+}
+
+div#login h2,
+div#signup h2 {
+  margin: 0 0 18px;
+  color: #0f172a;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+div#login label,
+div#signup label {
+  display: block;
+  text-align: left;
+  margin-bottom: 8px;
+  font-weight: 700;
+  color: #334155;
+  font-size: 0.95rem;
+}
+
+div#login input,
+div#signup input,
+div#signup select {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid #d8deea;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  background: #fff;
+}
+
+div#login input:focus,
+div#signup input:focus,
+div#signup select:focus {
+  outline: none;
+  border-color: #111827;
+  box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+
+.btn {
+  width: 126px;
+  height: 48px;
+  margin: 8px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0f172a 0%, #1f2937 100%);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.btn:hover {
+  background: linear-gradient(135deg, #111827 0%, #0b1220 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 22px rgba(15, 23, 42, 0.18);
+}
+
+/* Dashboard Styles */
+body.dashboard {
+  display: flex;
+  min-height: 100vh;
+  background: #f8fafc;
+}
+
+.sidebar {
+  width: 270px;
+  background: linear-gradient(180deg, #0f172a, #111827);
+  color: #e5eefb;
+  padding: 26px 18px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
+}
+
+.sidebar h3 {
+  margin: 0 0 18px;
+  font-size: 22px;
+  text-align: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.sidebar #user-email {
+  font-size: 14px;
+  color: rgba(226, 232, 240, 0.86);
+  margin: 0 0 18px;
+  text-align: left;
+  word-break: break-word;
+}
+
+.sidebar a {
+  color: #e2e8f0;
+  text-decoration: none;
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  transition: background 0.2s ease, transform 0.2s ease;
+  font-size: 15px;
+  display: block;
+}
+
+.sidebar a:hover {
+  background: rgba(99, 102, 241, 0.12);
+  transform: translateX(3px);
+}
+
+.content {
+  flex: 1;
+  padding: 40px;
+  background:
+    radial-gradient(circle at top, rgba(148, 163, 184, 0.06), transparent 18%),
+    #f8fafc;
+  overflow-y: auto;
+}
+
+.section {
+  background: #ffffff;
+  padding: 32px;
+  border-radius: 18px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+  border: 1px solid #eef2f7;
+}
+
+.section h2 {
+  margin: 0 0 18px;
+  color: #0f172a;
+  font-size: 26px;
+  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 10px;
+  display: inline-block;
+}
+
+.section h3 {
+  margin: 28px 0 12px;
+  color: #1e293b;
+  font-size: 18px;
+}
+
+.section select,
+.section input[type="text"],
+.section input[type="file"] {
+  width: 100%;
+  max-width: 440px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.section select:focus,
+.section input[type="text"]:focus,
+.section input[type="file"]:focus {
+  outline: none;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.08);
+}
+
+.section button {
+  padding: 12px 18px;
+  margin-right: 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #111827, #1f2937);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.section button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 18px rgba(15, 23, 42, 0.18);
+}
+
+.section button[onclick*="endSession"] {
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+}
+
+.section button[onclick*="deleteSession"] {
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+}
+
+/* QR Code Container */
+#qr-code {
+  margin-top: 22px;
+  padding: 18px;
+  background: #f8fafc;
+  border-radius: 12px;
+  display: inline-block;
+  border: 1px solid #e2e8f0;
+}
+
+#qr-code img {
+  border-radius: 8px;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
+}
+
+/* Lists */
+.section ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 18px;
+}
+
+.section ul li {
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  border-radius: 10px;
+  border-left: 4px solid #4f46e5;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.section ul li strong {
+  color: #0f172a;
+}
+
+#active-sessions-list li {
+  flex-wrap: wrap;
+}
+
+/* Video for QR scanning */
+video {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 12px;
+  margin-top: 16px;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
+  background: #0f172a;
+}
+
+/* Status message */
+#status {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  background: #f8fafc;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  body.dashboard {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    padding: 18px;
+  }
+
+  .content {
+    padding: 18px;
+  }
+
+  .section {
+    padding: 22px;
+  }
+
+  div#login,
+  div#signup {
+    width: 94%;
+    margin: 16px 0;
+  }
+}

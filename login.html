@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Attendance System</title>
+  <link rel="stylesheet" href="CSS/styles.css">
+</head>
+<body class="login-template">
+  <div class="row1" id="login-section">
+    <div id="login"><br>
+      <h2>Sign In</h2>
+      <label>Email : <input type="email" id="Email" placeholder="Email" required></label><br><br>
+      <label>Password : <input type="password" id="password" placeholder="Password" required></label><br><br>
+      <button onclick="login()" class="btn">Sign In</button>
+      <button onclick="showSignup()" class="btn">Sign Up</button>
+    </div>
+  </div>
+
+  <div class="row1" id="signup-section" style="display: none;">
+    <div id="signup"><br>
+      <h2>Register</h2>
+      <label>Email : <input type="email" id="signup-email" placeholder="Email" required></label><br><br>
+      <label>Password : <input type="password" id="signup-password" placeholder="Password" required></label><br><br>
+      <label>Role : 
+        <select id="signup-role" required>
+          <option value="student">Student</option>
+          <option value="lecturer">Lecturer</option>
+        </select>
+      </label><br><br>
+      <button onclick="signup()" class="btn">Register</button>
+      <button onclick="showLogin()" class="btn">Log In</button>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script>
+    // Firebase config 
+     const firebaseConfig = {
+  apiKey: "AIzaSyD6KGXyprRG39sf2b-WRjF6piwRnGp9uRg",
+  authDomain: "stundenttasktracker.firebaseapp.com",
+  projectId: "stundenttasktracker",
+  storageBucket: "stundenttasktracker.firebasestorage.app",
+  messagingSenderId: "1061500718586",
+  appId: "1:1061500718586:web:1b5d7a815cd0f32a2d6843"
+};
+    // Initialize Firebase 
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    console.log("Firebase initialized");
+
+    // Clear form fields on page load
+    document.getElementById('Email').value = '';
+    document.getElementById('password').value = '';
+    document.getElementById('signup-email').value = '';
+    document.getElementById('signup-password').value = '';
+
+    // Sign out any existing user on page load (fixes auto-redirect)
+    auth.signOut().then(() => {
+      console.log("Signed out existing user");
+    }).catch(err => {
+      console.log("No user to sign out or error:", err);
+    });
+
+    // Auth state listener - Only redirect if explicitly logged in
+    auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        // User is logged in - redirect based on role
+        try {
+          const userDoc = await db.collection('users').doc(user.uid).get();
+          if (userDoc.exists) {
+            const role = userDoc.data().role;
+            console.log("User role:", role);
+            if (role === 'lecturer') {
+              window.location.href = 'lecturer.html';
+            } else if (role === 'student') {
+              window.location.href = 'student.html';
+            }
+          }
+        } catch (err) {
+          console.error("Error fetching user data:", err);
+        }
+      } else {
+        console.log("No user logged in - showing login page");
+      }
+    });
+
+    // Login function
+    function login() {
+      const email = document.getElementById('Email').value;
+      const password = document.getElementById('password').value;
+      
+      if (!email || !password) {
+        alert('Please enter both email and password');
+        return;
+      }
+      
+      console.log("Attempting login for:", email);
+      auth.signInWithEmailAndPassword(email, password).catch(err => {
+        console.error("Login error:", err);
+        alert('Login failed: ' + err.message);
+      });
+    }
+
+    // Signup function
+    async function signup() {
+      const email = document.getElementById('signup-email').value;
+      const password = document.getElementById('signup-password').value;
+      const role = document.getElementById('signup-role').value;
+
+      if (!email || !password) {
+        alert('Please enter both email and password');
+        return;
+      }
+
+      console.log("Attempting signup for:", email, role);
+      try {
+        const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+        const user = userCredential.user;
+        await db.collection('users').doc(user.uid).set({
+          uid: user.uid,
+          name: email.split('@')[0],
+          email: email,
+          role: role
+        });
+        console.log("Signup successful");
+        alert('Signup successful! You can now log in.');
+        showLogin();
+      } catch (err) {
+        console.error("Signup error:", err);
+        alert('Signup failed: ' + err.message);
+      }
+    }
+
+    // Toggle to signup view
+    function showSignup() {
+      document.getElementById('login-section').style.display = 'none';
+      document.getElementById('signup-section').style.display = 'block';
+    }
+
+    // Toggle to login view
+    function showLogin() {
+      document.getElementById('signup-section').style.display = 'none';
+      document.getElementById('login-section').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

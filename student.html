@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Student Dashboard</title>
+  <link rel="stylesheet" href="CSS/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+</head>
+<body class="dashboard">
+  <div class="sidebar">
+    <h3>Student Menu</h3>
+    <a href="#" onclick="showSection('check-in')">Check-In</a>
+    <a href="#" onclick="logout()">Logout</a>
+  </div>
+  <div class="content">
+    <div id="check-in" class="section">
+      <h2>Check-In</h2>
+      <p>Choose how to scan the QR code:</p>
+      <button onclick="startCameraScan()">Scan with Camera</button>
+      <br><br>
+      <input type="file" id="qr-upload" accept="image/*" style="display:none;">
+      <button onclick="document.getElementById('qr-upload').click()">Upload QR Image</button>
+      <br><br>
+      <video id="video" autoplay style="display:none;"></video>
+      <p id="status"></p>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyD6KGXyprRG39sf2b-WRjF6piwRnGp9uRg",
+      authDomain: "stundenttasktracker.firebaseapp.com",
+      projectId: "stundenttasktracker",
+      storageBucket: "stundenttasktracker.firebasestorage.app",
+      messagingSenderId: "1061500718586",
+      appId: "1:1061500718586:web:1b5d7a815cd0f32a2d6843"
+    };
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let videoStream;
+    let isScanning = false;
+    const checkedInSessions = new Set();
+
+    function showSection(id) {
+      document.querySelectorAll('.section').forEach(s => s.style.display = 'none');
+      document.getElementById(id).style.display = 'block';
+    }
+
+    async function startCameraScan() {
+      const video = document.getElementById('video');
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      if (videoStream) {
+        videoStream.getTracks().forEach(track => track.stop());
+        videoStream = null;
+      }
+      video.srcObject = null;
+      video.style.display = 'block';
+
+      const statusElem = document.getElementById('status');
+      statusElem.textContent = "Scanning for QR code...";
+      statusElem.style.color = "black";
+
+      try {
+        videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = videoStream;
+        isScanning = true;
+      } catch (err) {
+        console.error("Camera error:", err);
+        statusElem.textContent = "Error accessing camera.";
+        statusElem.style.color = "red";
+        return;
+      }
+
+      const tick = () => {
+        if (!isScanning) return;
+
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+          canvas.height = video.videoHeight;
+          canvas.width = video.videoWidth;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: "dontInvert",
+          });
+
+          if (code) {
+            isScanning = false;
+
+            if (videoStream) {
+              videoStream.getTracks().forEach(track => track.stop());
+              videoStream = null;
+            }
+            video.style.display = 'none';
+
+            try {
+              const data = JSON.parse(code.data);
+              checkIn(data.sessionId, data.token);
+            } catch (e) {
+              statusElem.textContent = "Invalid QR Code format";
+              statusElem.style.color = "red";
+            }
+            return;
+          }
+        }
+
+        if (isScanning) {
+          requestAnimationFrame(tick);
+        }
+      };
+
+      tick();
+    }
+
+    document.getElementById('qr-upload').addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      if (file) {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height);
+          if (code) {
+            const data = JSON.parse(code.data);
+            checkIn(data.sessionId, data.token);
+          } else {
+            const statusElem = document.getElementById('status');
+            statusElem.textContent = 'No QR code found in image!';
+            statusElem.style.color = 'red';
+          }
+        };
+        img.src = URL.createObjectURL(file);
+      }
+    });
+
+    async function checkIn(sessionId, token) {
+  const statusElem = document.getElementById('status');
+  const studentId = auth.currentUser.uid;
+  const checkInKey = `${sessionId}-${studentId}`;
+
+  // 1. CHECK CLIENT-SIDE CACHE FIRST (immediate feedback)
+  if (checkedInSessions.has(checkInKey)) {
+    statusElem.textContent = 'Already signed in!';
+    statusElem.style.color = 'orange';
+    return;
+  }
+
+  statusElem.textContent = "Checking...";
+  statusElem.style.color = "black";
+
+  // 2. Validate Session
+  const sessionDoc = await db.collection('sessions').doc(sessionId).get();
+  if (!sessionDoc.exists || !sessionDoc.data().active || sessionDoc.data().qrToken !== token) {
+    statusElem.textContent = 'Invalid or expired QR code!';
+    statusElem.style.color = 'red';
+    return;
+  }
+
+  // 3. CHECK DATABASE
+  const attendanceQuery = await db.collection('attendance')
+    .where('sessionId', '==', sessionId)
+    .where('studentId', '==', studentId)
+    .get();
+
+  if (!attendanceQuery.empty) {
+    checkedInSessions.add(checkInKey);
+    statusElem.textContent = 'Already signed in!';
+    statusElem.style.color = 'orange';
+    return;
+  }
+
+  // 4. ADD RECORD
+  try {
+    await db.collection('attendance').add({
+      sessionId: sessionId,
+      studentId: studentId,
+      timestamp: new Date()
+    });
+
+    checkedInSessions.add(checkInKey);
+    statusElem.textContent = 'Checked in successfully!';
+    statusElem.style.color = 'green';
+  } catch (err) {
+    console.error(err);
+    statusElem.textContent = 'Error processing check-in.';
+    statusElem.style.color = 'red';
+  } 
+}
+    function logout() {
+      auth.signOut().then(() => window.location.href = 'login.html');
+    }
+
+    auth.onAuthStateChanged(user => {
+      if (!user) window.location.href = 'login.html';
+    });
+  
+  </script>
+</body>
+</html>

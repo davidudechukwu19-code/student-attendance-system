@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Lecturer Dashboard</title>
+  <link rel="stylesheet" href="CSS/styles.css">
+</head>
+<body class="dashboard">
+  <div class="sidebar">
+    <h3>Lecturer Menu</h3>
+    <p id="user-email" style="color: #aaa; font-size: 17px; margin-bottom: 20px;"></p>
+    <a href="#" onclick="showSection('create-course')">Create Course</a>
+    <a href="#" onclick="showSection('manage-session')">Manage Session</a>
+    <a href="#" onclick="showSection('view-attendance')">View Attendance</a>
+    <a href="#" onclick="logout()">Logout</a>
+  </div>
+  <div class="content">
+    <div id="create-course" class="section">
+      <h2>Create Course</h2>
+      <input type="text" id="course-title" placeholder="Course Title">
+      <button onclick="createCourse()">Create</button>
+    </div>
+    <div id="manage-session" class="section" style="display:none;">
+      <h2>Manage Session</h2>
+      <select id="course-select"></select>
+      <button onclick="startSession()">Start Session</button>
+      <button onclick="endSession()">End Session</button>
+      <div id="qr-code"></div>
+      <h3>Active Sessions</h3>
+      <ul id="active-sessions-list"></ul>
+    </div>
+    <div id="view-attendance" class="section" style="display:none;">
+      <h2>View Attendance</h2>
+      <select id="session-select"></select>
+      <button onclick="loadAttendance()">Load</button>
+      <ul id="attendance-list"></ul>
+    </div>
+  </div>
+
+  <!-- Load QRCode library FIRST -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  
+  <!-- Load Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  
+  <script>
+    // Firebase config 
+     const firebaseConfig = {
+  apiKey: "AIzaSyD6KGXyprRG39sf2b-WRjF6piwRnGp9uRg",
+  authDomain: "stundenttasktracker.firebaseapp.com",
+  projectId: "stundenttasktracker",
+  storageBucket: "stundenttasktracker.firebasestorage.app",
+  messagingSenderId: "1061500718586",
+  appId: "1:1061500718586:web:1b5d7a815cd0f32a2d6843"
+};
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let currentSessionId = null;
+    let currentCourseName = null;
+    let qrToken = null;
+    let coursesMap = {}; // Store course names by ID
+
+    function showSection(id) {
+      document.querySelectorAll('.section').forEach(s => s.style.display = 'none');
+      document.getElementById(id).style.display = 'block';
+    }
+
+    // Display user email
+    function displayUserEmail(user) {
+      document.getElementById('user-email').textContent = user.email;
+    }
+
+    async function createCourse() {
+      const title = document.getElementById('course-title').value;
+      if (!title) return alert('Enter course title');
+      const lecturerId = auth.currentUser.uid;
+      try {
+        await db.collection('courses').add({ title, lecturerId });
+        alert('Course created!');
+        document.getElementById('course-title').value = '';
+        loadCourses();
+      } catch (err) {
+        alert('Failed: ' + err.message);
+      }
+    }
+
+    async function loadCourses() {
+      try {
+        const snapshot = await db.collection('courses').where('lecturerId', '==', auth.currentUser.uid).get();
+        const select = document.getElementById('course-select');
+        select.innerHTML = '<option value="">Select Course</option>';
+        coursesMap = {}; // Reset courses map
+        snapshot.forEach(doc => {
+          const courseData = doc.data();
+          coursesMap[doc.id] = courseData.title; // Store course name
+          const option = document.createElement('option');
+          option.value = doc.id;
+          option.text = courseData.title;
+          select.appendChild(option);
+        });
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    async function startSession() {
+      const courseId = document.getElementById('course-select').value;
+      if (!courseId) return alert('Select a course first');
+      
+      qrToken = Math.random().toString(36).substring(2);
+      const startTime = new Date();
+      currentCourseName = coursesMap[courseId]; // Get course name
+      
+      try {
+        const docRef = await db.collection('sessions').add({
+          courseId, 
+          courseName: currentCourseName, // Store course name
+          startTime, 
+          endTime: null, 
+          qrToken, 
+          active: true
+        });
+        currentSessionId = docRef.id;
+        
+        // Generate QR Code
+        const qrContainer = document.getElementById('qr-code');
+        qrContainer.innerHTML = '';
+        
+        const qrData = JSON.stringify({ sessionId: currentSessionId, token: qrToken });
+        
+        var qrcode = new QRCode(qrContainer, {
+          text: qrData,
+          width: 200,
+          height: 200,
+          colorDark : "#000000",
+          colorLight : "#ffffff",
+          correctLevel : QRCode.CorrectLevel.H
+        });
+        
+        alert('Session started!');
+        loadSessions(); // Refresh session list
+      } catch (err) {
+        alert('Failed: ' + err.message);
+      }
+    }
+
+    async function endSession() {
+      if (!currentSessionId) return alert('No active session');
+      try {
+        await db.collection('sessions').doc(currentSessionId).update({ active: false, endTime: new Date() });
+        document.getElementById('qr-code').innerHTML = '';
+        currentSessionId = null;
+        alert('Session ended!');
+        loadSessions();
+      } catch (err) {
+        alert('Failed: ' + err.message);
+      }
+    }
+
+    async function deleteSession(sessionId) {
+      if (!confirm('Are you sure you want to delete this session?')) return;
+      try {
+        // Delete attendance records first
+        const attendanceSnapshot = await db.collection('attendance').where('sessionId', '==', sessionId).get();
+        const batch = db.batch();
+        attendanceSnapshot.forEach(doc => {
+          batch.delete(doc.ref);
+        });
+        await batch.commit();
+        
+        // Delete the session
+        await db.collection('sessions').doc(sessionId).delete();
+        alert('Session deleted!');
+        loadSessions();
+        loadActiveSessions();
+      } catch (err) {
+        alert('Failed to delete: ' + err.message);
+      }
+    }
+
+    async function loadSessions() {
+      try {
+        const coursesSnapshot = await db.collection('courses').where('lecturerId', '==', auth.currentUser.uid).get();
+        const courseIds = coursesSnapshot.docs.map(doc => doc.id);
+        if (courseIds.length === 0) return;
+        
+        // Get all sessions (removed orderBy to avoid index requirement)
+        const snapshot = await db.collection('sessions').where('courseId', 'in', courseIds).get();
+        
+        // Sort by startTime in JavaScript 
+        const sessionsArray = [];
+        snapshot.forEach(doc => {
+          sessionsArray.push({ id: doc.id, data: doc.data() });
+        });
+        sessionsArray.sort((a, b) => {
+          const timeA = a.data.startTime ? a.data.startTime.toDate().getTime() : 0;
+          const timeB = b.data.startTime ? b.data.startTime.toDate().getTime() : 0;
+          return timeB - timeA; // Descending order
+        });
+        
+        const select = document.getElementById('session-select');
+        select.innerHTML = '<option value="">Select Session</option>';
+        sessionsArray.forEach(session => {
+          const sessionData = session.data;
+          const courseName = sessionData.courseName || 'Unknown Course';
+          const date = sessionData.startTime ? sessionData.startTime.toDate().toLocaleDateString() : 'Unknown Date';
+          const option = document.createElement('option');
+          option.value = session.id;
+          option.text = courseName + ' - ' + date;
+          select.appendChild(option);
+        });
+        
+        loadActiveSessions(); // Also load active sessions list
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    async function loadActiveSessions() {
+      try {
+        const coursesSnapshot = await db.collection('courses').where('lecturerId', '==', auth.currentUser.uid).get();
+        const courseIds = coursesSnapshot.docs.map(doc => doc.id);
+        if (courseIds.length === 0) return;
+        
+        // Get all sessions
+        const snapshot = await db.collection('sessions').where('courseId', 'in', courseIds).get();
+        const list = document.getElementById('active-sessions-list');
+        list.innerHTML = '';
+        
+        let hasActive = false;
+        snapshot.forEach(doc => {
+          const sessionData = doc.data();
+          if (sessionData.active) {
+            hasActive = true;
+            const courseName = sessionData.courseName || 'Unknown Course';
+            const li = document.createElement('li');
+            li.style.margin = '10px 0';
+            li.innerHTML = `
+              <strong>${courseName}</strong> - Active
+              <button onclick="setCurrentSession('${doc.id}', '${courseName}')" style="margin-left:10px;">Select</button>
+              <button onclick="deleteSession('${doc.id}')" style="margin-left:5px; background:red; color:white;">Delete</button>
+            `;
+            list.appendChild(li);
+          }
+        });
+        
+        if (!hasActive) {
+          list.innerHTML = '<li>No active sessions</li>';
+        }
+      } catch (err) {
+        console.error('Error loading active sessions:', err);
+      }
+    }
+
+    function setCurrentSession(sessionId, courseName) {
+      currentSessionId = sessionId;
+      currentCourseName = courseName;
+      
+      // Generate QR code for selected session
+      db.collection('sessions').doc(sessionId).get().then(doc => {
+        if (doc.exists) {
+          const sessionData = doc.data();
+          qrToken = sessionData.qrToken;
+          
+          const qrContainer = document.getElementById('qr-code');
+          qrContainer.innerHTML = '';
+          
+          const qrData = JSON.stringify({ sessionId: sessionId, token: qrToken });
+          
+          var qrcode = new QRCode(qrContainer, {
+            text: qrData,
+            width: 200,
+            height: 200,
+            colorDark : "#000000",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.H
+          });
+        }
+      });
+    }
+
+    async function loadAttendance() {
+      const sessionId = document.getElementById('session-select').value;
+      if (!sessionId) return alert('Select a session');
+      try {
+        const snapshot = await db.collection('attendance').where('sessionId', '==', sessionId).get();
+        const list = document.getElementById('attendance-list');
+        list.innerHTML = '';
+        
+        if (snapshot.empty) {
+          list.innerHTML = '<li>No attendance records found</li>';
+          return;
+        }
+        
+        // Get all student UIDs
+        const studentIds = snapshot.docs.map(doc => doc.data().studentId);
+        
+        // Fetch student emails
+        const studentsMap = {};
+        for (const studentId of studentIds) {
+          try {
+            const studentDoc = await db.collection('users').doc(studentId).get();
+            if (studentDoc.exists) {
+              studentsMap[studentId] = studentDoc.data().email;
+            } else {
+              studentsMap[studentId] = 'Unknown';
+            }
+          } catch (e) {
+            studentsMap[studentId] = 'Error';
+          }
+        }
+        
+        // Display attendance with emails
+        snapshot.forEach(doc => {
+          const attendanceData = doc.data();
+          const studentEmail = studentsMap[attendanceData.studentId] || attendanceData.studentId;
+          const timestamp = attendanceData.timestamp ? attendanceData.timestamp.toDate().toLocaleString() : 'Unknown';
+          
+          const li = document.createElement('li');
+          li.textContent = studentEmail + ' - ' + timestamp;
+          list.appendChild(li);
+        });
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    function logout() {
+      auth.signOut().then(() => window.location.href = 'login.html');
+    }
+
+    auth.onAuthStateChanged(user => {
+      if (!user) window.location.href = 'login.html';
+      else {
+        displayUserEmail(user);
+        loadCourses();
+        loadSessions();
+        loadActiveSessions();
+      }
+    });
+  </script>
+</body>
+</html>
